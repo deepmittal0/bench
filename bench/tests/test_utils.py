@@ -152,3 +152,66 @@ class TestUtils(unittest.TestCase):
 				self.assertRaisesRegex(ValidationError, "needs pnpm"),
 			):
 				get_node_install_command(app_path)
+
+	def test_update_node_packages_without_yarn_for_pnpm_app(self):
+		from pathlib import Path
+		from tempfile import TemporaryDirectory
+		from unittest.mock import Mock, patch
+
+		from bench.utils.bench import update_node_packages
+
+		with TemporaryDirectory() as bench_path:
+			app_path = Path(bench_path) / "apps" / "pnpm_app"
+			app_path.mkdir(parents=True)
+			(app_path / "package.json").write_text("{}")
+			(app_path / "pnpm-lock.yaml").touch()
+			bench = Mock()
+			bench.name = bench_path
+
+			with (
+				patch("bench.bench.Bench", return_value=bench),
+				patch(
+					"bench.utils.bench.which",
+					side_effect=lambda command: (
+						"/usr/bin/pnpm" if command == "pnpm" else None
+					),
+				),
+			):
+				update_node_packages(bench_path=bench_path, apps=["pnpm_app"])
+
+			bench.run.assert_called_once_with(
+				"pnpm install --frozen-lockfile --config.confirm-modules-purge=false",
+				cwd=str(app_path),
+			)
+
+	def test_update_node_packages_stops_when_yarn_app_needs_yarn(self):
+		from pathlib import Path
+		from tempfile import TemporaryDirectory
+		from unittest.mock import Mock, patch
+
+		from bench.utils.bench import update_node_packages
+
+		with TemporaryDirectory() as bench_path:
+			apps_path = Path(bench_path) / "apps"
+			for app in ("pnpm_app", "yarn_app"):
+				app_path = apps_path / app
+				app_path.mkdir(parents=True)
+				(app_path / "package.json").write_text("{}")
+			(apps_path / "pnpm_app" / "pnpm-lock.yaml").touch()
+			bench = Mock()
+			bench.name = bench_path
+
+			with (
+				patch("bench.bench.Bench", return_value=bench),
+				patch(
+					"bench.utils.bench.which",
+					side_effect=lambda command: (
+						"/usr/bin/pnpm" if command == "pnpm" else None
+					),
+				),
+			):
+				update_node_packages(
+					bench_path=bench_path, apps=["pnpm_app", "yarn_app"]
+				)
+
+			bench.run.assert_not_called()
