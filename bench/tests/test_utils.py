@@ -152,3 +152,23 @@ class TestUtils(unittest.TestCase):
 				self.assertRaisesRegex(ValidationError, "needs pnpm"),
 			):
 				get_node_install_command(app_path)
+
+	def test_sites_are_resolved_relative_to_bench(self):
+		from pathlib import Path
+		from tempfile import TemporaryDirectory
+
+		with TemporaryDirectory() as bench_path, TemporaryDirectory() as other_path:
+			sites = Path(bench_path) / "sites"
+			(sites / "real.local").mkdir(parents=True)
+			(sites / "real.local" / "site_config.json").write_text("{}")
+			(sites / "not-a-site.local").mkdir()
+			(sites / "assets").mkdir()
+			other_sites = Path(other_path) / "sites"
+			(other_sites / "not-a-site.local").mkdir(parents=True)
+			(other_sites / "not-a-site.local" / "site_config.json").write_text("{}")
+			cwd = os.getcwd()
+			try:
+				os.chdir(other_path)
+				self.assertEqual(Bench(bench_path).sites, ["real.local"])
+			finally:
+				os.chdir(cwd)
