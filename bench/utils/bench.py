@@ -148,17 +148,25 @@ def update_yarn_packages(bench_path=".", apps=None, verbose=None):
 	apps = apps or bench.apps
 	apps_dir = os.path.join(bench.name, "apps")
 
-	# TODO: Check for stuff like this early on only??
-	if not which("yarn"):
+	app_paths = [os.path.join(apps_dir, app) for app in apps]
+	app_paths = [
+		app_path
+		for app_path in app_paths
+		if os.path.exists(os.path.join(app_path, "package.json"))
+	]
+	needs_yarn = any(
+		not os.path.exists(os.path.join(app_path, "pnpm-lock.yaml"))
+		for app_path in app_paths
+	)
+	if needs_yarn and not which("yarn"):
 		print("Please install yarn using below command and try again.")
 		print("`npm install -g yarn`")
 		return
 
-	for app in apps:
-		app_path = os.path.join(apps_dir, app)
-		if os.path.exists(os.path.join(app_path, "package.json")):
-			click.secho(f"\nInstalling node dependencies for {app}", fg="yellow")
-			bench.run(get_node_install_command(app_path, verbose), cwd=app_path)
+	for app_path in app_paths:
+		app = os.path.basename(app_path)
+		click.secho(f"\nInstalling node dependencies for {app}", fg="yellow")
+		bench.run(get_node_install_command(app_path, verbose), cwd=app_path)
 
 
 def migrate_env(python, backup=False):
